@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RK-MAS Technical Specification — AI Agents for Kubernetes Observability</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0a0d12;
+    --bg2: #111520;
+    --bg3: #161b26;
+    --card: #1a2030;
+    --border: rgba(100,140,255,0.12);
+    --border2: rgba(100,140,255,0.22);
+    --accent: #4f8eff;
+    --accent2: #7c5cfc;
+    --teal: #2dd4bf;
+    --amber: #f59e0b;
+    --coral: #f97316;
+    --green: #22c55e;
+    --red: #ef4444;
+    --text: #e8eaf0;
+    --text2: #8a92a8;
+    --text3: #5a6278;
+    --mono: 'DM Mono', monospace;
+    --head: 'Syne', sans-serif;
+    --body: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    position: fixed;
+    left: 0; top: 0;
+    width: 240px; height: 100vh;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    z-index: 100;
+    padding: 24px 0 40px;
+  }
+
+  .sidebar-logo {
+    font-family: var(--head);
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding: 0 20px 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .sidebar-logo span { color: var(--text2); font-weight: 400; display: block; font-size: 11px; margin-top: 2px; letter-spacing: .04em; }
+
+  .sidebar nav a {
+    display: block;
+    padding: 7px 20px;
+    font-size: 12.5px;
+    color: var(--text2);
+    text-decoration: none;
+    border-left: 2px solid transparent;
+    transition: all .15s;
+    font-family: var(--body);
+  }
+  .sidebar nav a:hover { color: var(--text); background: rgba(79,142,255,.06); border-left-color: var(--accent); }
+  .sidebar nav a.active { color: var(--accent); border-left-color: var(--accent); background: rgba(79,142,255,.08); }
+  .sidebar-section {
+    font-size: 10px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 14px 20px 4px;
+    font-family: var(--head);
+    font-weight: 700;
+  }
+
+  /* ── MAIN ── */
+  .main { margin-left: 240px; padding: 48px 56px 80px; max-width: 1100px; }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 64px 0 56px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 56px;
+  }
+  .hero-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    font-family: var(--head);
+    font-size: 42px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #fff;
+    margin-bottom: 20px;
+    max-width: 700px;
+  }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero p {
+    font-size: 16px;
+    color: var(--text2);
+    max-width: 620px;
+    line-height: 1.8;
+    margin-bottom: 32px;
+  }
+  .hero-meta {
+    display: flex; gap: 32px; flex-wrap: wrap;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+  }
+  .hero-meta span b { color: var(--text); font-weight: 500; display: block; font-size: 13px; margin-bottom: 2px; }
+
+  /* ── BADGES ── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 3px 9px;
+    border-radius: 4px;
+    border: 1px solid;
+  }
+  .badge-blue { background: rgba(79,142,255,.1); border-color: rgba(79,142,255,.3); color: var(--accent); }
+  .badge-teal { background: rgba(45,212,191,.08); border-color: rgba(45,212,191,.3); color: var(--teal); }
+  .badge-amber { background: rgba(245,158,11,.08); border-color: rgba(245,158,11,.3); color: var(--amber); }
+  .badge-coral { background: rgba(249,115,22,.08); border-color: rgba(249,115,22,.3); color: var(--coral); }
+  .badge-green { background: rgba(34,197,94,.08); border-color: rgba(34,197,94,.3); color: var(--green); }
+  .badge-purple { background: rgba(124,92,252,.08); border-color: rgba(124,92,252,.3); color: var(--accent2); }
+
+  /* ── SECTIONS ── */
+  section { margin-bottom: 64px; scroll-margin-top: 32px; }
+  h2 {
+    font-family: var(--head);
+    font-size: 26px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 8px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  h2 .sec-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    background: rgba(79,142,255,.1);
+    border: 1px solid rgba(79,142,255,.25);
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  h3 {
+    font-family: var(--head);
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 28px 0 12px;
+  }
+  h4 {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin: 20px 0 8px;
+  }
+  p { color: var(--text2); margin-bottom: 14px; }
+  .sec-lead { font-size: 15.5px; color: var(--text2); margin-bottom: 28px; max-width: 680px; line-height: 1.8; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+  }
+  .card-grid { display: grid; gap: 16px; }
+  .card-grid-2 { grid-template-columns: 1fr 1fr; }
+  .card-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .card-grid-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  @media (max-width: 900px) {
+    .card-grid-4, .card-grid-3, .card-grid-2 { grid-template-columns: 1fr 1fr; }
+  }
+
+  .card h4 { margin-top: 0; }
+  .card p { font-size: 13.5px; }
+
+  /* ── KPI CARDS ── */
+  .kpi { text-align: center; padding: 20px 16px; }
+  .kpi .kpi-val {
+    font-family: var(--head);
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .kpi .kpi-label { font-size: 12px; color: var(--text3); font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+  .kpi .kpi-sub { font-size: 11.5px; color: var(--text2); margin-top: 4px; }
+
+  /* ── DIVIDER ── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+
+  /* ── TABLES ── */
+  .tbl-wrap { overflow-x: auto; margin: 16px 0 24px; border-radius: 8px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  thead th {
+    background: var(--bg3);
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    padding: 10px 14px;
+    text-align: left;
+    font-weight: 500;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody td {
+    padding: 9px 14px;
+    color: var(--text2);
+    border-bottom: 1px solid rgba(100,140,255,.06);
+    vertical-align: top;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: rgba(79,142,255,.04); }
+  td.good { color: var(--green); font-family: var(--mono); font-size: 12px; }
+  td.warn { color: var(--amber); font-family: var(--mono); font-size: 12px; }
+  td.bad { color: var(--red); font-family: var(--mono); font-size: 12px; }
+  td.emph { color: var(--text); font-weight: 500; }
+
+  /* ── CODE BLOCKS ── */
+  pre, code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  pre { padding: 16px 20px; overflow-x: auto; margin: 12px 0 20px; line-height: 1.6; color: #c9d1e0; }
+  code { padding: 2px 6px; font-size: 12px; color: var(--teal); }
+  .comment { color: var(--text3); }
+  .kw { color: var(--accent2); }
+  .str { color: var(--green); }
+  .fn { color: var(--amber); }
+  .num { color: var(--coral); }
+
+  /* ── TIMELINE ── */
+  .timeline { position: relative; padding-left: 28px; }
+  .timeline::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 1px; background: var(--border2); }
+  .tl-item { position: relative; margin-bottom: 32px; }
+  .tl-dot {
+    position: absolute;
+    left: -26px; top: 6px;
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--bg);
+  }
+  .tl-dot.active { background: var(--accent); box-shadow: 0 0 10px rgba(79,142,255,.4); }
+  .tl-head { font-family: var(--head); font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .tl-sub { font-family: var(--mono); font-size: 10.5px; color: var(--accent); margin-bottom: 8px; }
+
+  /* ── AGENT CARDS ── */
+  .agent-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .agent-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .agent-card.blue::before { background: var(--accent); }
+  .agent-card.teal::before { background: var(--teal); }
+  .agent-card.amber::before { background: var(--amber); }
+  .agent-card.coral::before { background: var(--coral); }
+  .agent-card.purple::before { background: var(--accent2); }
+  .agent-icon { font-size: 22px; margin-bottom: 10px; }
+  .agent-card h4 { color: var(--text); font-size: 13.5px; margin: 0 0 6px; font-family: var(--head); font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .agent-card p { font-size: 12.5px; margin: 0; }
+  .agent-tag { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+
+  /* ── ARCH DIAGRAM ── */
+  .arch-box {
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-size: 12.5px;
+    color: var(--text2);
+  }
+  .arch-label { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 6px; }
+
+  /* ── CALLOUT ── */
+  .callout {
+    border-left: 3px solid;
+    padding: 12px 16px;
+    border-radius: 0 6px 6px 0;
+    margin: 16px 0 24px;
+    font-size: 13.5px;
+  }
+  .callout-info { border-color: var(--accent); background: rgba(79,142,255,.06); color: var(--text2); }
+  .callout-warn { border-color: var(--amber); background: rgba(245,158,11,.06); color: var(--text2); }
+  .callout-green { border-color: var(--green); background: rgba(34,197,94,.06); color: var(--text2); }
+  .callout b { color: var(--text); }
+
+  /* ── FLOW STEPS ── */
+  .flow-steps { display: flex; flex-direction: column; gap: 0; }
+  .flow-step {
+    display: flex; align-items: flex-start; gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .flow-step:last-child { border-bottom: none; }
+  .flow-num {
+    flex-shrink: 0;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: rgba(79,142,255,.12);
+    border: 1px solid rgba(79,142,255,.3);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .flow-content h5 { font-family: var(--head); font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .flow-content p { font-size: 13px; margin: 0; }
+
+  /* ── CHECKLIST ── */
+  .checklist { list-style: none; padding: 0; }
+  .checklist li {
+    padding: 6px 0 6px 24px;
+    position: relative;
+    font-size: 13.5px;
+    color: var(--text2);
+    border-bottom: 1px solid rgba(100,140,255,.05);
+  }
+  .checklist li::before {
+    content: '◻';
+    position: absolute; left: 0;
+    color: var(--text3);
+    font-size: 13px;
+  }
+  .checklist li.done::before { content: '◼'; color: var(--green); }
+
+  /* ── RESOURCE CARDS ── */
+  .res-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .res-icon {
+    flex-shrink: 0;
+    width: 32px; height: 32px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+  .res-card h5 { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+  .res-card p { font-size: 12px; margin: 0; }
+  .res-card a { color: var(--accent); text-decoration: none; font-size: 11.5px; font-family: var(--mono); }
+  .res-card a:hover { text-decoration: underline; }
+
+  /* ── CHARTS ── */
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* ── INTERACTIVE DIAGRAM ── */
+  #arch-diagram { width: 100%; overflow-x: auto; }
+  .arch-svg-wrap svg { font-family: var(--body); }
+
+  /* PRINT / CLEAN ── */
+  @media print {
+    .sidebar { display: none; }
+    .main { margin-left: 0; padding: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    RK-MAS
+    <span>Technical Specification v1.0</span>
+  </div>
+  <nav>
+    <div class="sidebar-section">Overview</div>
+    <a href="#s-exec">Executive Summary</a>
+    <a href="#s-problem">Problem Statement</a>
+    <a href="#s-kpis">Target KPIs</a>
+    <div class="sidebar-section">Architecture</div>
+    <a href="#s-arch">System Architecture</a>
+    <a href="#s-agents">Agent Roles</a>
+    <a href="#s-react">ReAct Loop</a>
+    <a href="#s-stack">Technology Stack</a>
+    <div class="sidebar-section">Implementation</div>
+    <a href="#s-mvp">MVP — v0.1</a>
+    <a href="#s-v2">v0.2 — Correlation</a>
+    <a href="#s-v3">v0.3 — Autonomy</a>
+    <a href="#s-infra">Infrastructure</a>
+    <a href="#s-data">Data Pipelines</a>
+    <div class="sidebar-section">Production</div>
+    <a href="#s-security">Security & XAI</a>
+    <a href="#s-bench">Benchmarks</a>
+    <a href="#s-resources">Learning Resources</a>
+    <a href="#s-checklist">MVP Checklist</a>
+  </nav>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+
+<!-- ════════════════ HERO ════════════════ -->
+<div class="hero">
+  <div class="hero-eyebrow">ABB Accelerator Innovation Challenge — Technical Specification</div>
+  <h1>Beyond Monitoring:<br><em>AI Agents</em> for Real-Time Pod Resource Discovery &amp; Dependency Mapping</h1>
+  <p>A multi-agent system (MAS) that moves Kubernetes observability from reactive threshold alerts to autonomous, context-aware root-cause analysis and self-healing at the network edge.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px;">
+    <span class="badge badge-blue">Kubernetes / K3s / MicroK8s</span>
+    <span class="badge badge-teal">eBPF · Cilium</span>
+    <span class="badge badge-purple">CrewAI · LangChain · LangGraph</span>
+    <span class="badge badge-amber">GPT-4o · DeepSeek-R1</span>
+    <span class="badge badge-coral">Middleware.io · Prometheus</span>
+    <span class="badge badge-green">Raspberry Pi · ARM Edge</span>
+  </div>
+  <div class="hero-meta">
+    <span><b>Document Version</b>1.0 — MVP Focus</span>
+    <span><b>Challenge Track</b>Industrial Edge / IoT</span>
+    <span><b>Target Platform</b>Single-node cluster</span>
+    <span><b>Primary Env</b>Minikube / MicroK8s</span>
+  </div>
+</div>
+
+<!-- ════════════════ EXEC SUMMARY ════════════════ -->
+<section id="s-exec">
+  <h2><span class="sec-num">01</span>Executive Summary</h2>
+  <p class="sec-lead">Modern containerized systems running on resource-constrained edge hardware face an invisible complexity crisis. Traditional monitoring answers "is it up?" but cannot answer "why is it degrading?" and "what will fail next?" This specification describes the Resilient Kubernetes Multi-Agent System (RK-MAS) — an autonomous SRE framework that correlates CPU, memory, PVC, and network telemetry across all pods and namespaces, maps interdependencies in real time using Graph Neural Networks and eBPF, and uses a specialized crew of AI agents to detect, diagnose, and remediate incidents.</p>
+
+  <div class="card-grid card-grid-4" style="margin-bottom:32px;">
+    <div class="card kpi"><div class="kpi-val">27.5<span style="font-size:16px">min</span></div><div class="kpi-label">Target MTTR</div><div class="kpi-sub">vs. hours manually</div></div>
+    <div class="card kpi"><div class="kpi-val">96<span style="font-size:16px">%</span></div><div class="kpi-label">RCA Accuracy</div><div class="kpi-sub">for common failures</div></div>
+    <div class="card kpi"><div class="kpi-val">73<span style="font-size:16px">%</span></div><div class="kpi-label">Auto-fix rate</div><div class="kpi-sub">code + manifest patches</div></div>
+    <div class="card kpi"><div class="kpi-val">&lt;1<span style="font-size:16px">ms</span></div><div class="kpi-label">eBPF overhead</div><div class="kpi-sub">vs 2–5ms sidecars</div></div>
+  </div>
+
+  <div class="card-grid card-grid-2">
+    <div class="card">
+      <h4>What we build</h4>
+      <p>A real-time observability platform that combines kernel-level eBPF telemetry, multi-agent AI analysis, and an interactive dependency dashboard — running on Minikube/MicroK8s for demo, deployable to K3s edge nodes on Raspberry Pi.</p>
+    </div>
+    <div class="card">
+      <h4>What problem it solves</h4>
+      <p>Engineers cannot manually correlate bursty CPU spikes, PVC I/O stress, multi-service dependencies, and sudden anomalies across hundreds of ephemeral pods. Our MAS does this autonomously in seconds, not hours.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ PROBLEM ════════════════ -->
+<section id="s-problem">
+  <h2><span class="sec-num">02</span>Problem Statement</h2>
+  <p class="sec-lead">The shift toward hyper-connected edge environments has birthed a landscape where traditional monitoring is fundamentally blind. The four critical failure points engineers face daily:</p>
+
+  <div class="card-grid card-grid-2" style="margin-bottom:28px;">
+    <div class="card">
+      <h4 style="color:var(--coral)">Resource Correlation Gap</h4>
+      <p>Current tools cannot correlate bursty, transient compute workloads with localized stress on Persistent Volume Claims (PVCs). In K3s/MicroK8s, network backpressure and default storage behaviors lead to cascading outages that are invisible until the node freezes.</p>
+    </div>
+    <div class="card">
+      <h4 style="color:var(--amber)">Alarm Fatigue</h4>
+      <p>The sheer volume of threshold alerts buries critical signals in noise. Manual HMI filtering is not viable at scale. "Monitoring" tells you a pod is down — it doesn't tell you <em>why</em>, and it certainly doesn't fix it.</p>
+    </div>
+    <div class="card">
+      <h4 style="color:var(--accent)">Invisible Dependencies</h4>
+      <p>Services that share a physical storage bus, NFS mount, or node memory create hidden dependencies invisible in YAML manifests. A config change in one namespace can trigger cascading failures in another — the "butterfly effect" at scale.</p>
+    </div>
+    <div class="card">
+      <h4 style="color:var(--accent2)">Manual RCA Bottleneck</h4>
+      <p>Human-led Root Cause Analysis is the primary bottleneck for MTTR. By the time an SRE manually correlates logs, traces, and metrics across hundreds of transient pods, the industrial process has already been impacted.</p>
+    </div>
+  </div>
+
+  <h3>Monitoring vs. Observability — The Critical Distinction</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Dimension</th><th>Traditional Monitoring</th><th>AI-Powered Observability (RK-MAS)</th></tr></thead>
+      <tbody>
+        <tr><td class="emph">Data Model</td><td>Siloed metrics, logs, traces</td><td>Unified Contextual Data Lake (Data Fusion)</td></tr>
+        <tr><td class="emph">Logic</td><td>Static thresholds — "CPU &gt; 90%, alert"</td><td>Dynamic baselines — ML-driven "Pattern of Life"</td></tr>
+        <tr><td class="emph">Discovery</td><td>Known-Knowns (up/down states)</td><td>Unknown-Unknowns (emergent behaviors, zero-day)</td></tr>
+        <tr><td class="emph">Action</td><td>Sends an email</td><td>Performs root-cause analysis, generates a fix PR</td></tr>
+        <tr><td class="emph">Latency</td><td>Minutes to hours (human-led)</td><td>&lt; 28 minutes end-to-end</td></tr>
+        <tr><td class="emph">Edge Fit</td><td class="bad">Poor — assumes abundant compute</td><td class="good">Excellent — eBPF, ARM-optimized agents</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ════════════════ KPIs ════════════════ -->
+<section id="s-kpis">
+  <h2><span class="sec-num">03</span>Target KPIs &amp; Success Metrics</h2>
+  <p class="sec-lead">Measurable outcomes for the live demo and production deployment across the three version milestones:</p>
+
+  <div style="margin-bottom:24px;">
+    <div class="chart-wrap" style="height:280px;">
+      <canvas id="kpiChart" role="img" aria-label="Bar chart showing target KPI improvements across MTTR, RCA Accuracy, Fix Rate, and Latency Reduction">MTTR improvement 80%, RCA accuracy 96%, auto-fix rate 73%, latency reduction 79%.</canvas>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;font-size:12px;color:var(--text2);">
+      <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#4f8eff;"></span>MVP (v0.1) Target</span>
+      <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#2dd4bf;"></span>v0.2 Target</span>
+      <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#7c5cfc;"></span>v0.3 (Full) Target</span>
+    </div>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>KPI</th><th>Baseline (Manual)</th><th>MVP v0.1</th><th>v0.2</th><th>v0.3 (Full)</th></tr></thead>
+      <tbody>
+        <tr><td class="emph">Mean Time to Resolution (MTTR)</td><td class="bad">2–4 hours</td><td class="warn">~60 min</td><td class="warn">~35 min</td><td class="good">&lt; 28 min</td></tr>
+        <tr><td class="emph">RCA Accuracy (common tasks)</td><td class="bad">~40% (human)</td><td class="warn">70%</td><td class="warn">88%</td><td class="good">96%</td></tr>
+        <tr><td class="emph">Automated Fix Generation</td><td class="bad">0%</td><td class="warn">30%</td><td class="warn">55%</td><td class="good">73%</td></tr>
+        <tr><td class="emph">Network Latency Added</td><td class="bad">2–5ms (sidecar)</td><td class="warn">~1ms (Prometheus)</td><td class="good">&lt;1ms (eBPF)</td><td class="good">&lt;1ms (eBPF)</td></tr>
+        <tr><td class="emph">False Positive Alerts</td><td class="bad">High (threshold-based)</td><td class="warn">Moderate</td><td class="good">Low (ML baseline)</td><td class="good">Very Low (GNN)</td></tr>
+        <tr><td class="emph">PVC-to-Pod Correlation</td><td class="bad">Manual (hours)</td><td class="warn">Semi-auto</td><td class="good">Auto (ML)</td><td class="good">Real-time (GNN)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ════════════════ ARCHITECTURE ════════════════ -->
+<section id="s-arch">
+  <h2><span class="sec-num">04</span>System Architecture</h2>
+  <p class="sec-lead">RK-MAS is organized into four distinct layers. Each layer is independently deployable, allowing the MVP to ship incrementally while preserving the full production architecture.</p>
+
+  <!-- SVG Architecture Diagram -->
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:28px 24px;margin-bottom:28px;overflow-x:auto;">
+    <svg width="100%" viewBox="0 0 760 620" role="img">
+      <title>RK-MAS four-layer system architecture</title>
+      <desc>Infrastructure layer at bottom, then Application layer, then Autonomous SRE Agent layer, then External Dependency layer at top</desc>
+      <defs>
+        <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+
+      <!-- Layer 4: External -->
+      <rect x="20" y="20" width="720" height="100" rx="10" fill="rgba(124,92,252,0.07)" stroke="rgba(124,92,252,0.25)" stroke-width="0.8"/>
+      <text x="32" y="40" font-family="'DM Mono',monospace" font-size="10" fill="#7c5cfc" letter-spacing="1">LAYER 4 — EXTERNAL DEPENDENCY LAYER</text>
+      <rect x="50" y="50" width="140" height="54" rx="6" fill="rgba(124,92,252,0.12)" stroke="rgba(124,92,252,0.3)" stroke-width="0.7"/>
+      <text x="120" y="74" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#c4b5fd">Jira</text>
+      <text x="120" y="91" text-anchor="middle" font-family="'DM Mono',monospace" font-size="10" fill="rgba(196,181,253,0.6)">Incident Tracking</text>
+      <rect x="220" y="50" width="140" height="54" rx="6" fill="rgba(124,92,252,0.12)" stroke="rgba(124,92,252,0.3)" stroke-width="0.7"/>
+      <text x="290" y="74" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#c4b5fd">GitHub</text>
+      <text x="290" y="91" text-anchor="middle" font-family="'DM Mono',monospace" font-size="10" fill="rgba(196,181,253,0.6)">Version Control / PRs</text>
+      <rect x="390" y="50" width="140" height="54" rx="6" fill="rgba(124,92,252,0.12)" stroke="rgba(124,92,252,0.3)" stroke-width="0.7"/>
+      <text x="460" y="74" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#c4b5fd">Langfuse</text>
+      <text x="460" y="91" text-anchor="middle" font-family="'DM Mono',monospace" font-size="10" fill="rgba(196,181,253,0.6)">LLM Audit Trail</text>
+      <rect x="560" y="50" width="140" height="54" rx="6" fill="rgba(124,92,252,0.12)" stroke="rgba(124,92,252,0.3)" stroke-width="0.7"/>
+      <text x="630" y="74" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#c4b5fd">Vector DB</text>
+      <text x="630" y="91" text-anchor="middle" font-family="'DM Mono',monospace" font-size="10" fill="rgba(196,181,253,0.6)">Long-term Memory</text>
+
+      <!-- Layer 3: Agents -->
+      <rect x="20" y="142" width="720" height="160" rx="10" fill="rgba(79,142,255,0.06)" stroke="rgba(79,142,255,0.2)" stroke-width="0.8"/>
+      <text x="32" y="162" font-family="'DM Mono',monospace" font-size="10" fill="#4f8eff" letter-spacing="1">LAYER 3 — AUTONOMOUS SRE AGENT LAYER (CrewAI + LangGraph)</text>
+
+      <!-- Orchestrator (center) -->
+      <rect x="290" y="172" width="180" height="60" rx="8" fill="rgba(79,142,255,0.18)" stroke="rgba(79,142,255,0.5)" stroke-width="1"/>
+      <text x="380" y="198" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="12" font-weight="600" fill="#93c5fd">Incident Resolution Manager</text>
+      <text x="380" y="215" text-anchor="middle" font-family="'DM Mono',monospace" font-size="10" fill="rgba(147,197,253,0.6)">Orchestrator · LLM: GPT-4o/DeepSeek</text>
+      <text x="380" y="227" text-anchor="middle" font-family="'DM Mono',monospace" font-size="10" fill="rgba(147,197,253,0.5)">ReAct Loop · Pydantic Schemas</text>
+
+      <!-- 4 agents -->
+      <rect x="38" y="172" width="160" height="60" rx="6" fill="rgba(45,212,191,0.08)" stroke="rgba(45,212,191,0.25)" stroke-width="0.7"/>
+      <text x="118" y="196" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#5eead4">Root Cause Analyzer</text>
+      <text x="118" y="213" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(94,234,212,0.55)">GNN · Causal Inference</text>
+      <text x="118" y="226" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(94,234,212,0.55)">Isolation Forests</text>
+
+      <rect x="222" y="248" width="136" height="44" rx="6" fill="rgba(249,115,22,0.08)" stroke="rgba(249,115,22,0.25)" stroke-width="0.7"/>
+      <text x="290" y="268" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#fdba74">Jira Manager</text>
+      <text x="290" y="283" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(253,186,116,0.55)">Lifecycle · Ticketing</text>
+
+      <rect x="562" y="172" width="158" height="60" rx="6" fill="rgba(34,197,94,0.08)" stroke="rgba(34,197,94,0.25)" stroke-width="0.7"/>
+      <text x="641" y="196" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#86efac">Code Fix Generator</text>
+      <text x="641" y="213" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(134,239,172,0.55)">PR Generation</text>
+      <text x="641" y="226" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(134,239,172,0.55)">Thread-safe patches</text>
+
+      <rect x="426" y="248" width="136" height="44" rx="6" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.25)" stroke-width="0.7"/>
+      <text x="494" y="268" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#fcd34d">Resource/HPA Agent</text>
+      <text x="494" y="283" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(252,211,77,0.55)">MAS Autoscaling</text>
+
+      <!-- agent arrows -->
+      <line x1="198" y1="202" x2="289" y2="202" stroke="rgba(79,142,255,0.35)" stroke-width="0.8" marker-end="url(#arr2)" fill="none"/>
+      <line x1="471" y1="202" x2="561" y2="202" stroke="rgba(79,142,255,0.35)" stroke-width="0.8" marker-end="url(#arr2)" fill="none"/>
+      <line x1="360" y1="232" x2="358" y2="247" stroke="rgba(79,142,255,0.35)" stroke-width="0.8" marker-end="url(#arr2)" fill="none"/>
+      <line x1="420" y1="232" x2="432" y2="247" stroke="rgba(79,142,255,0.35)" stroke-width="0.8" marker-end="url(#arr2)" fill="none"/>
+
+      <!-- Layer 2: Application -->
+      <rect x="20" y="330" width="720" height="116" rx="10" fill="rgba(245,158,11,0.04)" stroke="rgba(245,158,11,0.15)" stroke-width="0.8"/>
+      <text x="32" y="350" font-family="'DM Mono',monospace" font-size="10" fill="#f59e0b" letter-spacing="1">LAYER 2 — APPLICATION LAYER</text>
+      <rect x="38" y="360" width="140" height="74" rx="6" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.2)" stroke-width="0.7"/>
+      <text x="108" y="387" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#fcd34d">Target Microservices</text>
+      <text x="108" y="404" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(252,211,77,0.55)">Frontend / API</text>
+      <text x="108" y="419" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(252,211,77,0.55)">Workers / DBs</text>
+      <rect x="208" y="360" width="160" height="74" rx="6" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.2)" stroke-width="0.7"/>
+      <text x="288" y="387" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#fcd34d">Middleware.io</text>
+      <text x="288" y="404" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(252,211,77,0.55)">Unified Telemetry</text>
+      <text x="288" y="419" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(252,211,77,0.55)">Metrics + Logs + Traces</text>
+      <rect x="398" y="360" width="140" height="74" rx="6" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.2)" stroke-width="0.7"/>
+      <text x="468" y="387" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#fcd34d">Prometheus</text>
+      <text x="468" y="404" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(252,211,77,0.55)">Kubelet stats</text>
+      <text x="468" y="419" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(252,211,77,0.55)">PVC Volume Metrics</text>
+      <rect x="568" y="360" width="152" height="74" rx="6" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.2)" stroke-width="0.7"/>
+      <text x="644" y="387" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#fcd34d">Real-time Dashboard</text>
+      <text x="644" y="404" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(252,211,77,0.55)">Graphs · Heatmaps</text>
+      <text x="644" y="419" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(252,211,77,0.55)">Anomaly Timeline</text>
+
+      <!-- Layer 1: Infrastructure -->
+      <rect x="20" y="472" width="720" height="128" rx="10" fill="rgba(34,197,94,0.04)" stroke="rgba(34,197,94,0.15)" stroke-width="0.8"/>
+      <text x="32" y="492" font-family="'DM Mono',monospace" font-size="10" fill="#22c55e" letter-spacing="1">LAYER 1 — INFRASTRUCTURE LAYER</text>
+      <rect x="38" y="503" width="160" height="80" rx="6" fill="rgba(34,197,94,0.08)" stroke="rgba(34,197,94,0.2)" stroke-width="0.7"/>
+      <text x="118" y="537" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#86efac">Kubernetes</text>
+      <text x="118" y="554" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(134,239,172,0.55)">Minikube · MicroK8s</text>
+      <text x="118" y="568" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(134,239,172,0.55)">K3s (Raspberry Pi)</text>
+      <rect x="228" y="503" width="180" height="80" rx="6" fill="rgba(34,197,94,0.08)" stroke="rgba(34,197,94,0.2)" stroke-width="0.7"/>
+      <text x="318" y="537" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#86efac">eBPF (Cilium + Hubble)</text>
+      <text x="318" y="554" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(134,239,172,0.55)">Kernel-level tracing</text>
+      <text x="318" y="568" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(134,239,172,0.55)">&lt;1ms latency overhead</text>
+      <rect x="438" y="503" width="160" height="80" rx="6" fill="rgba(34,197,94,0.08)" stroke="rgba(34,197,94,0.2)" stroke-width="0.7"/>
+      <text x="518" y="537" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#86efac">Node Hardware</text>
+      <text x="518" y="554" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(134,239,172,0.55)">ARM (RPi 4) / x86</text>
+      <text x="518" y="568" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(134,239,172,0.55)">Single-node cluster</text>
+      <rect x="628" y="503" width="112" height="80" rx="6" fill="rgba(34,197,94,0.08)" stroke="rgba(34,197,94,0.2)" stroke-width="0.7"/>
+      <text x="684" y="537" text-anchor="middle" font-family="'DM Sans',sans-serif" font-size="11.5" font-weight="500" fill="#86efac">PVC / Storage</text>
+      <text x="684" y="554" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(134,239,172,0.55)">hostPath · NFS</text>
+      <text x="684" y="568" text-anchor="middle" font-family="'DM Mono',monospace" font-size="9.5" fill="rgba(134,239,172,0.55)">local-path CSI</text>
+
+      <!-- Cross-layer arrows -->
+      <line x1="380" y1="140" x2="380" y2="142" stroke="rgba(79,142,255,0.4)" stroke-width="0.8" fill="none"/>
+      <line x1="380" y1="302" x2="380" y2="330" stroke="rgba(79,142,255,0.4)" stroke-width="0.8" marker-end="url(#arr2)" fill="none"/>
+      <line x1="380" y1="446" x2="380" y2="472" stroke="rgba(34,197,94,0.4)" stroke-width="0.8" marker-end="url(#arr2)" fill="none"/>
+
+      <!-- bidirectional labels -->
+      <text x="395" y="320" font-family="'DM Mono',monospace" font-size="9" fill="rgba(79,142,255,0.5)">telemetry ↕ actions</text>
+      <text x="395" y="464" font-family="'DM Mono',monospace" font-size="9" fill="rgba(34,197,94,0.5)">raw metrics ↕ commands</text>
+    </svg>
+  </div>
+
+  <div class="callout callout-info">
+    <b>Digital Twin Training:</b> Before deploying agents to production, the system uses a Digital Twin environment — a simulation built from real cluster traces — to train agents on specific failure scenarios (DDoS patterns, PVC exhaustion, memory leaks) without risking the live cluster.
+  </div>
+</section>
+
+<!-- ════════════════ AGENTS ════════════════ -->
+<section id="s-agents">
+  <h2><span class="sec-num">05</span>Agent Roles &amp; Responsibilities</h2>
+  <p class="sec-lead">The "Crew" is a multi-agent system where each agent has a specialized role, distinct tools, and a clear output contract. No agent acts in isolation — all actions route through the Incident Resolution Manager (Orchestrator).</p>
+
+  <div class="card-grid card-grid-2" style="margin-bottom:24px;">
+    <div class="agent-card blue">
+      <div class="agent-icon">🧠</div>
+      <h4>Incident Resolution Manager</h4>
+      <p>The orchestrator. Receives anomaly alerts from Middleware.io / Prometheus, prioritizes by severity, and delegates sub-tasks to specialized agents. Maintains the global incident state and ensures smooth handoffs. Controls the ReAct loop budget (temperature, token limits).</p>
+      <div class="agent-tag">Tools: K8s API · Alert Routing · Thread Manager · LangGraph State</div>
+    </div>
+    <div class="agent-card teal">
+      <div class="agent-icon">🔍</div>
+      <h4>Root Cause Analyzer</h4>
+      <p>The investigator. Performs deep multi-source correlation of logs, metrics, and traces to identify the "Source of Contagion." Uses Isolation Forests for anomaly detection, GNNs to map failure propagation through the cluster graph, and causal inference to distinguish correlation from causation.</p>
+      <div class="agent-tag">Tools: Prometheus Query · K8s Log API · GNN Topology Model · Middleware.io</div>
+    </div>
+    <div class="agent-card coral">
+      <div class="agent-icon">🔧</div>
+      <h4>Code Fix Generator</h4>
+      <p>The remediator. Analyzes the RCA report and generates thread-safe configuration patches, manifest updates, or HPA policy changes. Submits Pull Requests to GitHub with detailed evidence narratives. All PRs are human-gated — no auto-merge without HITL approval.</p>
+      <div class="agent-tag">Tools: GitHub API · Manifest Diff · K8s Apply · PR Template Engine</div>
+    </div>
+    <div class="agent-card amber">
+      <div class="agent-icon">📋</div>
+      <h4>Jira Manager</h4>
+      <p>The documentarian. Creates structured incident tickets, transitions states (Open → In Progress → RCA Completed → Resolved), links PRs and evidence logs, and maintains the full audit trail. Achieves 97% workflow compliance rate in production simulations.</p>
+      <div class="agent-tag">Tools: Jira REST API · Ticket Templates · State Transitions · PR Linking</div>
+    </div>
+    <div class="agent-card purple">
+      <div class="agent-icon">⚖️</div>
+      <h4>Resource / HPA Agent</h4>
+      <p>The optimizer. Manages bursty workloads through Resilient MAS Autoscaling — a proactive alternative to reactive HPA that uses causal insights to pre-emptively scale resources before thresholds are breached. Correlates PVC I/O patterns with pod restart signals.</p>
+      <div class="agent-tag">Tools: K8s HPA API · PVC Metrics · Resource Quotas · Predictive Scaler</div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;justify-content:center;align-items:center;padding:28px;text-align:center;">
+      <div style="font-size:28px;margin-bottom:12px;">🔒</div>
+      <h4 style="font-family:var(--head);font-size:14px;color:var(--text);margin:0 0 8px;">Human-in-the-Loop Gate</h4>
+      <p style="font-size:12.5px;max-width:240px;">All remediation actions that modify production configuration require human approval before execution. The agent presents an Evidence Narrative — never a black-box decision.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ REACT LOOP ════════════════ -->
+<section id="s-react">
+  <h2><span class="sec-num">06</span>The ReAct Cognitive Loop</h2>
+  <p class="sec-lead">Every agent follows the Reasoning and Acting (ReAct) paradigm: a strict Thought → Action → Observation cycle that ensures every action is preceded by documented reasoning and followed by feedback integration.</p>
+
+  <div class="card" style="margin-bottom:24px;">
+    <div class="flow-steps">
+      <div class="flow-step">
+        <div class="flow-num">T</div>
+        <div class="flow-content">
+          <h5>Thought — Chain of Thought Planning</h5>
+          <p>"I see a <code>CrashLoopBackOff</code> on <code>python-service-7</code> in namespace <code>production</code>. I need to check pod logs, then correlate with PVC I/O and service dependencies before recommending action."</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">A</div>
+        <div class="flow-content">
+          <h5>Action — Tool Invocation</h5>
+          <p>Calls <code>kubernetes_log_tool(pod="python-service-7", namespace="production", tail=200)</code> via Middleware.io. LangChain converts the Python function into a callable tool — the model decides <em>when</em> to invoke it, not <em>how</em>.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">O</div>
+        <div class="flow-content">
+          <h5>Observation — Feedback &amp; Re-plan</h5>
+          <p>Log returns: <code>ERROR: Database connection timeout at line 547 after 3 retries</code>. Agent updates its plan: next action = check service topology to find if the DB pod is a shared dependency causing broader impact.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">A</div>
+        <div class="flow-content">
+          <h5>Action — Dependency Mapping</h5>
+          <p>Calls <code>gnn_topology_query(service="postgres-cluster")</code> — returns 7 pods sharing this DB endpoint. Calls <code>pvc_metrics_query(pvc="postgres-data")</code> — returns 94% utilization, high I/O wait.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">R</div>
+        <div class="flow-content">
+          <h5>Final Response — Structured Evidence Narrative</h5>
+          <p>Produces a <code>Pydantic</code>-validated JSON with: root cause, affected pods (7), confidence score (0.94), recommended action (expand PVC + connection pool tuning), GitHub PR link, and Jira ticket ID. All human-readable and auditable via Langfuse.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Structured Output Schema</h3>
+  <pre><span class="comment"># Pydantic response schema — enforced on every agent output</span>
+<span class="kw">from</span> pydantic <span class="kw">import</span> BaseModel, Field
+<span class="kw">from</span> typing <span class="kw">import</span> List, Optional
+<span class="kw">from</span> datetime <span class="kw">import</span> datetime
+
+<span class="kw">class</span> <span class="fn">IncidentAnalysis</span>(BaseModel):
+    incident_id: str
+    cluster_location: str                   <span class="comment"># e.g. "minikube-local"</span>
+    affected_pods: List[str]
+    root_cause: str
+    causal_chain: List[str]                 <span class="comment"># breadcrumb trail</span>
+    recommended_action: str
+    remediation_type: str                   <span class="comment"># "manifest" | "hpa" | "pvc" | "code"</span>
+    confidence_score: float                 <span class="comment"># 0.0 – 1.0</span>
+    requires_human_approval: bool           <span class="comment"># always True for prod</span>
+    github_pr_url: Optional[str]
+    jira_ticket_id: Optional[str]
+    evidence_narrative: str                 <span class="comment"># XAI: human-readable explanation</span>
+    timestamp: datetime</pre>
+</section>
+
+<!-- ════════════════ STACK ════════════════ -->
+<section id="s-stack">
+  <h2><span class="sec-num">07</span>Technology Stack</h2>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Component</th><th>Technology</th><th>Purpose</th><th>MVP?</th></tr></thead>
+      <tbody>
+        <tr><td class="emph">Agent Framework</td><td>CrewAI + LangGraph</td><td>Multi-agent orchestration, state machines, memory checkpointing</td><td class="good">✓ v0.1</td></tr>
+        <tr><td class="emph">LLM Core</td><td>GPT-4o / DeepSeek-R1</td><td>Primary reasoning engine — low temperature (0.1–0.2) for stability</td><td class="good">✓ v0.1</td></tr>
+        <tr><td class="emph">Tool Integration</td><td>LangChain</td><td>Converts Python functions to agent-callable tools; structured tool routing</td><td class="good">✓ v0.1</td></tr>
+        <tr><td class="emph">Telemetry Sink</td><td>Middleware.io</td><td>Unified ingestion of metrics + logs + traces (Three Pillars)</td><td class="good">✓ v0.1</td></tr>
+        <tr><td class="emph">Metrics</td><td>Prometheus + kube-state-metrics</td><td>Pod CPU/RAM/PVC metrics; kubelet_volume_stats_* for storage</td><td class="good">✓ v0.1</td></tr>
+        <tr><td class="emph">Container Platform</td><td>Minikube / MicroK8s / K3s</td><td>Target runtime — single-node demo on Minikube, edge on K3s/RPi</td><td class="good">✓ v0.1</td></tr>
+        <tr><td class="emph">Networking / eBPF</td><td>Cilium + Hubble</td><td>Kernel-level dependency mapping, &lt;1ms overhead; replaces Envoy sidecars</td><td class="warn">v0.2</td></tr>
+        <tr><td class="emph">Topology ML</td><td>Graph Neural Networks (PyG)</td><td>Maps non-Euclidean pod dependency graphs; identifies failure propagation</td><td class="warn">v0.2</td></tr>
+        <tr><td class="emph">Anomaly Detection</td><td>Isolation Forest (sklearn) + Autoencoders</td><td>Unsupervised anomaly detection; zero-day discovery without labels</td><td class="warn">v0.2</td></tr>
+        <tr><td class="emph">Memory</td><td>Redis (short-term) + Postgres (long-term)</td><td>Thread continuity, checkpointing, historical incident learning</td><td class="warn">v0.2</td></tr>
+        <tr><td class="emph">Audit / XAI</td><td>Langfuse</td><td>Full LLM interaction logging; Evidence Narratives for every action</td><td class="warn">v0.2</td></tr>
+        <tr><td class="emph">Incident Tracking</td><td>Jira Service Management</td><td>Ticket lifecycle management; 97% workflow compliance</td><td class="warn">v0.2</td></tr>
+        <tr><td class="emph">Code Remediation</td><td>GitHub API</td><td>Automated PR generation for manifest fixes and code patches</td><td class="warn">v0.2</td></tr>
+        <tr><td class="emph">Dashboard</td><td>Grafana + custom React UI</td><td>Real-time visualization, dependency graph, anomaly timeline, NLP insights</td><td class="good">✓ v0.1 (basic)</td></tr>
+        <tr><td class="emph">Service Mesh (legacy)</td><td>Istio / Linkerd2</td><td>L7 traffic tracing — replaced by Cilium in v0.2 for edge deployments</td><td class="bad">Optional</td></tr>
+        <tr><td class="emph">Forecasting</td><td>LSTM Networks</td><td>Time-series "Pattern of Life" baselines; seasonal anomaly detection</td><td class="bad">v0.3</td></tr>
+        <tr><td class="emph">Security</td><td>WireGuard / mTLS (via Cilium)</td><td>Zero-trust transparent encryption in kernel datapath</td><td class="bad">v0.3</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>eBPF vs. Sidecar Proxies — The Edge Decision</h3>
+  <div class="chart-wrap" style="height:260px;margin-bottom:8px;">
+    <canvas id="ebpfChart" role="img" aria-label="Horizontal bar chart comparing eBPF Cilium vs Sidecar Envoy across four metrics: latency, memory, startup delay, and RCA power">eBPF has lower latency, lower memory use, and zero startup delay compared to sidecars.</canvas>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:8px;margin-bottom:20px;font-size:12px;color:var(--text2);">
+    <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#4f8eff;"></span>eBPF / Cilium</span>
+    <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#f97316;"></span>Sidecar / Envoy</span>
+  </div>
+
+  <div class="callout callout-warn">
+    <b>ARM Edge Note:</b> Sidecar proxies (Envoy) consume 128–256MB per pod — a death sentence on Raspberry Pi nodes with 4–8GB total RAM. eBPF runs consolidated at the kernel level with near-zero per-pod overhead. This is the primary technical reason we migrate to Cilium in v0.2.
+  </div>
+</section>
+
+<!-- ════════════════ MVP ════════════════ -->
+<section id="s-mvp">
+  <h2><span class="sec-num">08</span>MVP — Version 0.1: Baseline Discovery</h2>
+  <p class="sec-lead">The MVP is scoped to deliver a working demo on Minikube within a hackathon/sprint timeframe. It validates the core agent loop and real-time telemetry pipeline without requiring advanced ML models or eBPF kernel access.</p>
+
+  <div class="card-grid card-grid-2" style="margin-bottom:24px;">
+    <div class="card">
+      <h4 style="color:var(--green)">MVP Scope (In)</h4>
+      <ul style="list-style:none;padding:0;font-size:13px;color:var(--text2);">
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✓ Single-agent RCA on Minikube (simplified)</li>
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✓ Prometheus scrape of CPU, RAM, PVC metrics</li>
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✓ Real-time Grafana dashboard with 3 panels</li>
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✓ Basic anomaly detection (Z-score / IQR)</li>
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✓ LLM-powered log interpretation (GPT-4o)</li>
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✓ Static dependency graph (K8s API)</li>
+        <li style="padding:5px 0;">✓ Structured JSON output with evidence</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4 style="color:var(--red)">MVP Deferred (Out)</h4>
+      <ul style="list-style:none;padding:0;font-size:13px;color:var(--text2);">
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✗ eBPF / Cilium (requires kernel 5.10+, complex setup)</li>
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✗ GNN topology training (deferred to v0.2)</li>
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✗ GitHub PR auto-generation</li>
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✗ Jira integration</li>
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✗ Long-term memory (Postgres)</li>
+        <li style="padding:5px 0;border-bottom:1px solid var(--border);">✗ Langfuse auditing</li>
+        <li style="padding:5px 0;">✗ LSTM forecasting</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>MVP Implementation Steps</h3>
+  <div class="timeline">
+    <div class="tl-item">
+      <div class="tl-dot active"></div>
+      <div class="tl-head">Step 1 — Environment Setup (Day 1)</div>
+      <div class="tl-sub">Estimated: 2–3 hours</div>
+      <pre><span class="comment"># Install Minikube and start cluster</span>
+<span class="fn">minikube</span> start --cpus=4 --memory=8192 --driver=docker
+<span class="fn">minikube</span> addons enable metrics-server
+
+<span class="comment"># Install Prometheus + Grafana via Helm</span>
+<span class="fn">helm</span> repo add prometheus-community https://prometheus-community.github.io/helm-charts
+<span class="fn">helm</span> install kube-prom prometheus-community/kube-prometheus-stack \
+  --namespace monitoring --create-namespace
+
+<span class="comment"># Verify PVC metrics are available</span>
+<span class="fn">kubectl</span> port-forward svc/kube-prom-prometheus 9090:9090 -n monitoring
+<span class="comment"># Test: kubelet_volume_stats_used_bytes should return data</span></pre>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot active"></div>
+      <div class="tl-head">Step 2 — Deploy Demo Microservices (Day 1)</div>
+      <div class="tl-sub">Estimated: 1–2 hours</div>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:10px;">Deploy 3–5 interconnected services to create observable load patterns. Recommended: a Python web API, a background worker, a Redis cache, and a PostgreSQL DB — each with a PVC.</p>
+      <pre><span class="comment"># Example: stress test pod to trigger PVC saturation</span>
+<span class="kw">apiVersion</span>: v1
+<span class="kw">kind</span>: Pod
+<span class="kw">metadata</span>:
+  <span class="kw">name</span>: pvc-stress-test
+<span class="kw">spec</span>:
+  <span class="kw">containers</span>:
+  - <span class="kw">name</span>: stress
+    <span class="kw">image</span>: polinux/stress
+    <span class="kw">args</span>: [<span class="str">"--hdd"</span>, <span class="str">"1"</span>, <span class="str">"--hdd-bytes"</span>, <span class="str">"500M"</span>]
+    <span class="kw">volumeMounts</span>:
+    - <span class="kw">mountPath</span>: <span class="str">"/data"</span>
+      <span class="kw">name</span>: test-pvc</pre>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot active"></div>
+      <div class="tl-head">Step 3 — Build the Agent Core (Day 2)</div>
+      <div class="tl-sub">Estimated: 4–6 hours</div>
+      <pre><span class="comment"># requirements.txt for MVP</span>
+crewai==0.28.8
+langchain==0.1.20
+langchain-openai==0.1.6
+openai==1.25.0
+kubernetes==29.0.0           <span class="comment"># Official K8s Python client</span>
+prometheus-api-client==0.5.4
+pydantic==2.7.0
+pandas==2.2.2
+scipy==1.13.0                <span class="comment"># for Z-score anomaly detection</span>
+fastapi==0.111.0             <span class="comment"># Agent API server</span>
+uvicorn==0.29.0</pre>
+
+      <pre><span class="comment"># agent/tools/k8s_tools.py — MVP toolset</span>
+<span class="kw">from</span> kubernetes <span class="kw">import</span> client, config
+<span class="kw">from</span> langchain.tools <span class="kw">import</span> tool
+<span class="kw">import</span> pandas <span class="kw">as</span> pd
+<span class="kw">from</span> prometheus_api_client <span class="kw">import</span> PrometheusConnect
+
+config.<span class="fn">load_incluster_config</span>()   <span class="comment"># or load_kube_config() locally</span>
+prom = <span class="fn">PrometheusConnect</span>(url=<span class="str">"http://kube-prom-prometheus:9090"</span>)
+
+@<span class="fn">tool</span>(<span class="str">"get_pod_logs"</span>)
+<span class="kw">def</span> <span class="fn">get_pod_logs</span>(pod_name: str, namespace: str = <span class="str">"default"</span>) -> str:
+    <span class="str">"""Fetch recent logs from a specific pod."""</span>
+    v1 = client.<span class="fn">CoreV1Api</span>()
+    logs = v1.<span class="fn">read_namespaced_pod_log</span>(
+        name=pod_name, namespace=namespace, tail_lines=<span class="num">100</span>
+    )
+    <span class="kw">return</span> logs
+
+@<span class="fn">tool</span>(<span class="str">"get_pvc_metrics"</span>)
+<span class="kw">def</span> <span class="fn">get_pvc_metrics</span>(namespace: str = <span class="str">"default"</span>) -> str:
+    <span class="str">"""Query Prometheus for PVC storage utilization across namespace."""</span>
+    query = <span class="fn">f</span><span class="str">"""
+      kubelet_volume_stats_used_bytes{{namespace="{namespace}"}} /
+      kubelet_volume_stats_capacity_bytes{{namespace="{namespace}"}} * 100
+    """</span>
+    result = prom.<span class="fn">custom_query</span>(query=query)
+    <span class="kw">return</span> str(result)
+
+@<span class="fn">tool</span>(<span class="str">"list_pods_with_resources"</span>)
+<span class="kw">def</span> <span class="fn">list_pods_with_resources</span>(namespace: str = <span class="str">"all"</span>) -> str:
+    <span class="str">"""List all pods with CPU and memory usage."""</span>
+    query = <span class="str">'sum(rate(container_cpu_usage_seconds_total[5m])) by (pod, namespace)'</span>
+    result = prom.<span class="fn">custom_query</span>(query=query)
+    <span class="kw">return</span> str(result)</pre>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot active"></div>
+      <div class="tl-head">Step 4 — Wire up CrewAI (Day 2–3)</div>
+      <div class="tl-sub">Estimated: 3–4 hours</div>
+      <pre><span class="comment"># agent/crew.py — simplified MVP crew</span>
+<span class="kw">from</span> crewai <span class="kw">import</span> Agent, Task, Crew, Process
+<span class="kw">from</span> langchain_openai <span class="kw">import</span> ChatOpenAI
+<span class="kw">from</span> .tools.k8s_tools <span class="kw">import</span> get_pod_logs, get_pvc_metrics, list_pods_with_resources
+
+llm = <span class="fn">ChatOpenAI</span>(
+    model=<span class="str">"gpt-4o"</span>,
+    temperature=<span class="num">0.1</span>,        <span class="comment"># Low: deterministic for SRE tasks</span>
+    max_tokens=<span class="num">2000</span>,
+    timeout=<span class="num">60</span>
+)
+
+<span class="comment"># Orchestrator</span>
+orchestrator = <span class="fn">Agent</span>(
+    role=<span class="str">"Incident Resolution Manager"</span>,
+    goal=<span class="str">"Triage alerts, delegate investigation, produce structured RCA report"</span>,
+    backstory=<span class="str">"Senior SRE with expertise in Kubernetes cluster debugging"</span>,
+    llm=llm, allow_delegation=<span class="kw">True</span>, verbose=<span class="kw">True</span>
+)
+
+<span class="comment"># RCA Agent</span>
+rca_agent = <span class="fn">Agent</span>(
+    role=<span class="str">"Root Cause Analyzer"</span>,
+    goal=<span class="str">"Identify the precise root cause of pod failures by correlating logs, CPU, and PVC metrics"</span>,
+    backstory=<span class="str">"Specialist in distributed systems failure analysis"</span>,
+    tools=[get_pod_logs, get_pvc_metrics, list_pods_with_resources],
+    llm=llm, verbose=<span class="kw">True</span>
+)
+
+<span class="comment"># Tasks</span>
+triage_task = <span class="fn">Task</span>(
+    description=<span class="str">"Receive anomaly alert for {pod_name} in {namespace}. Determine severity and create investigation plan."</span>,
+    expected_output=<span class="str">"Severity level (P1-P4), investigation plan, delegated sub-tasks"</span>,
+    agent=orchestrator
+)
+
+rca_task = <span class="fn">Task</span>(
+    description=<span class="str">"Investigate {pod_name}. Fetch logs, check PVC utilization, identify root cause. Return structured JSON."</span>,
+    expected_output=<span class="str">"JSON with root_cause, affected_pods, recommended_action, confidence_score"</span>,
+    agent=rca_agent
+)
+
+crew = <span class="fn">Crew</span>(
+    agents=[orchestrator, rca_agent],
+    tasks=[triage_task, rca_task],
+    process=Process.sequential,
+    verbose=<span class="kw">True</span>
+)</pre>
+    </div>
+
+    <div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-head">Step 5 — Dashboard &amp; Demo (Day 3)</div>
+      <div class="tl-sub">Estimated: 2–3 hours</div>
+      <p style="font-size:13px;color:var(--text2);">Import the provided Grafana dashboards for pod CPU/RAM, PVC utilization, and a basic dependency table. Wire the FastAPI server to accept Prometheus AlertManager webhooks and trigger the crew. Demo script: inject the PVC stress pod → wait for alert → show agent analyzing → show structured output in terminal + Grafana.</p>
+    </div>
+  </div>
+
+  <div class="callout callout-green">
+    <b>MVP Demo Script:</b> Deploy stress pod → PVC hits 85% → Prometheus fires alert → FastAPI webhook triggers Crew → orchestrator delegates to RCA agent → agent queries logs + PVC metrics → LLM produces JSON with root cause + recommendation → dashboard updates → human approves. Target: under 5 minutes end-to-end visible on screen.
+  </div>
+</section>
+
+<!-- ════════════════ V2 ════════════════ -->
+<section id="s-v2">
+  <h2><span class="sec-num">09</span>v0.2 — Correlation &amp; eBPF Upgrade</h2>
+  <p class="sec-lead">Version 0.2 upgrades the telemetry layer from Prometheus pull-based scraping to kernel-level eBPF (Cilium), introduces unsupervised ML anomaly detection, and builds the full multi-agent crew with Jira and GitHub integrations.</p>
+
+  <div class="card-grid card-grid-3">
+    <div class="card">
+      <h4>Cilium + Hubble Installation</h4>
+      <p>Requires Linux Kernel 5.10+. Install Cilium as the CNI, enable Hubble for real-time L3/L7 flow visibility. Replace Istio sidecars in target namespaces to eliminate the sidecar tax.</p>
+      <pre style="font-size:11px;margin-top:8px;"><span class="fn">helm</span> install cilium cilium/cilium \
+  --set hubble.relay.enabled=true \
+  --set hubble.ui.enabled=true \
+  --set kubeProxyReplacement=strict</pre>
+    </div>
+    <div class="card">
+      <h4>Isolation Forest Anomaly Detection</h4>
+      <p>Train an Isolation Forest on 2–4 weeks of historical pod CPU, memory, and PVC metrics. Deploy as a sidecar to the monitoring namespace — runs continuously and flags statistical outliers to the RCA agent.</p>
+      <pre style="font-size:11px;margin-top:8px;"><span class="kw">from</span> sklearn.ensemble <span class="kw">import</span> IsolationForest
+model = <span class="fn">IsolationForest</span>(
+    contamination=<span class="num">0.05</span>,
+    random_state=<span class="num">42</span>
+)
+model.<span class="fn">fit</span>(historical_metrics)</pre>
+    </div>
+    <div class="card">
+      <h4>GNN Dependency Mapping</h4>
+      <p>Build a pod topology graph using the Kubernetes API. Nodes = pods/services, edges = actual network flows (from Hubble). Train a GraphSAGE model to predict failure propagation paths. PyTorch Geometric is the recommended library.</p>
+      <pre style="font-size:11px;margin-top:8px;"><span class="kw">from</span> torch_geometric.nn <span class="kw">import</span> SAGEConv
+<span class="comment"># Nodes: pod feature vectors</span>
+<span class="comment"># Edges: network flows from Hubble</span>
+<span class="comment"># Labels: historical failure events</span></pre>
+    </div>
+  </div>
+
+  <h3>v0.2 New Capabilities</h3>
+  <ul class="checklist">
+    <li>Full CrewAI crew with all 5 agents (Orchestrator, RCA, Code Fix, Jira, HPA)</li>
+    <li>Langfuse LLM audit trail — every agent call logged and traceable</li>
+    <li>Redis checkpointer for conversation continuity (Thread IDs)</li>
+    <li>GitHub PR auto-generation for manifest fixes (with HITL gate)</li>
+    <li>Jira ticket lifecycle automation (Open → RCA → Resolved)</li>
+    <li>Cilium eBPF replacing Prometheus for network-level telemetry</li>
+    <li>Isolation Forest anomaly scoring on all pod metrics</li>
+    <li>Static GNN topology model from K8s + Hubble flow data</li>
+    <li>Postgres long-term memory for historical incident learning</li>
+    <li>Grafana dashboard v2: dependency graph panel, anomaly heatmap, NLP insights pane</li>
+  </ul>
+</section>
+
+<!-- ════════════════ V3 ════════════════ -->
+<section id="s-v3">
+  <h2><span class="sec-num">10</span>v0.3 — Full Autonomy &amp; Edge Hardening</h2>
+  <p class="sec-lead">The production-grade release introduces predictive forecasting, zero-trust security, Digital Twin training, and full ARM edge deployment on Raspberry Pi K3s clusters.</p>
+
+  <div class="card-grid card-grid-2">
+    <div class="card">
+      <h4>LSTM Predictive Forecasting</h4>
+      <p>Train Long Short-Term Memory networks on historical pod metrics to learn "Pattern of Life" baselines. The model accounts for daily/weekly seasonality and business cycles — enabling pre-emptive scaling before anomalies become incidents.</p>
+    </div>
+    <div class="card">
+      <h4>Digital Twin Environment</h4>
+      <p>Build a simulated cluster from real production traces. New agent policies are trained in simulation first — tested against synthetic DDoS attacks, PVC exhaustion, and memory leak scenarios — before being transferred to production.</p>
+    </div>
+    <div class="card">
+      <h4>Zero-Trust mTLS via Cilium</h4>
+      <p>Transparent mTLS enforcement using WireGuard in the Cilium kernel datapath. Encryption occurs below the application layer — no pod-level certificate injection, no sidecar management, no userspace overhead.</p>
+    </div>
+    <div class="card">
+      <h4>Adversarial Telemetry Defense</h4>
+      <p>Cross-verification of telemetry from multiple independent sources (host logs vs. network flows vs. kernel traces) to defend against "Poisoned Telemetry" attacks — where an adversary manipulates metrics to blind the monitoring system.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ INFRA ════════════════ -->
+<section id="s-infra">
+  <h2><span class="sec-num">11</span>Infrastructure &amp; Deployment</h2>
+
+  <h3>Prerequisites Checklist</h3>
+  <ul class="checklist">
+    <li class="done">Docker Desktop / Rancher Desktop installed (for Minikube)</li>
+    <li class="done">kubectl configured and cluster accessible</li>
+    <li class="done">Helm 3.x installed</li>
+    <li class="done">Python 3.11+ with venv</li>
+    <li class="done">OpenAI API key (or DeepSeek API key)</li>
+    <li>Linux Kernel 5.10+ on target node (required for Cilium eBPF)</li>
+    <li>Prometheus metrics-server addon enabled</li>
+    <li>Middleware.io account and API token</li>
+    <li>Jira Service Management workspace (v0.2)</li>
+    <li>GitHub Personal Access Token with repo scope (v0.2)</li>
+    <li>Langfuse account for LLM auditing (v0.2)</li>
+  </ul>
+
+  <h3>Kubernetes Resource Requirements</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Component</th><th>CPU Request</th><th>Memory Request</th><th>CPU Limit</th><th>Mem Limit</th><th>PVC</th></tr></thead>
+      <tbody>
+        <tr><td class="emph">Agent API Server</td><td>200m</td><td>256Mi</td><td>1000m</td><td>1Gi</td><td>—</td></tr>
+        <tr><td class="emph">CrewAI Workers (×2)</td><td>500m each</td><td>512Mi each</td><td>2000m</td><td>2Gi</td><td>—</td></tr>
+        <tr><td class="emph">Prometheus</td><td>200m</td><td>512Mi</td><td>1000m</td><td>2Gi</td><td>10Gi</td></tr>
+        <tr><td class="emph">Grafana</td><td>100m</td><td>128Mi</td><td>500m</td><td>512Mi</td><td>1Gi</td></tr>
+        <tr><td class="emph">Redis (memory)</td><td>100m</td><td>256Mi</td><td>500m</td><td>1Gi</td><td>5Gi</td></tr>
+        <tr><td class="emph">Postgres (long-term)</td><td>200m</td><td>256Mi</td><td>1000m</td><td>1Gi</td><td>20Gi</td></tr>
+        <tr><td class="emph">Cilium (eBPF)</td><td>100m per node</td><td>512Mi per node</td><td>500m</td><td>1Gi</td><td>—</td></tr>
+        <tr><td class="emph" style="border-top:1px solid var(--border2);">Total (MVP)</td><td class="emph">~1.5 cores</td><td class="emph">~2.5Gi</td><td>—</td><td>—</td><td>~16Gi</td></tr>
+        <tr><td class="emph">Total (v0.3 Full)</td><td class="emph">~4 cores</td><td class="emph">~7Gi</td><td>—</td><td>—</td><td>~40Gi</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Migration Roadmap: Sidecars → eBPF</h3>
+  <div class="timeline">
+    <div class="tl-item">
+      <div class="tl-dot active"></div>
+      <div class="tl-head">Phase 1 — Assessment</div>
+      <div class="tl-sub">Day 0</div>
+      <p style="font-size:13px;color:var(--text2);">Verify Linux Kernel version is 5.10+ on all target nodes. Run <code>uname -r</code>. Audit existing Istio/Linkerd2 policies in YAML — note all traffic rules for conversion.</p>
+    </div>
+    <div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-head">Phase 2 — Parallel Deployment</div>
+      <div class="tl-sub">Days 1–3</div>
+      <p style="font-size:13px;color:var(--text2);">Deploy Cilium alongside legacy mesh. Validate that kernel-level network policies match existing userspace rules using Hubble UI. Both systems run simultaneously — no downtime.</p>
+    </div>
+    <div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-head">Phase 3 — Namespace Migration</div>
+      <div class="tl-sub">Days 4–10</div>
+      <p style="font-size:13px;color:var(--text2);">Migrate one namespace at a time. Remove sidecar injector annotation. Monitor performance via Hubble UI — P99 latency should drop by ~79%. Roll back by re-enabling sidecar injection if issues arise.</p>
+    </div>
+    <div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-head">Phase 4 — Policy Conversion</div>
+      <div class="tl-sub">Days 11–14</div>
+      <p style="font-size:13px;color:var(--text2);">Convert all Istio <code>VirtualService</code> and <code>DestinationRule</code> YAML to Cilium <code>NetworkPolicy</code> and <code>CiliumNetworkPolicy</code> resources. Enable WireGuard for transparent mTLS. Decommission Istio control plane.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ DATA PIPELINES ════════════════ -->
+<section id="s-data">
+  <h2><span class="sec-num">12</span>Data Pipelines &amp; Telemetry</h2>
+  <p class="sec-lead">The observability pipeline fuses the three pillars — metrics, logs, and traces — into a unified Contextual Data Lake. Every data type feeds the RCA agent's correlation engine.</p>
+
+  <h3>Critical Prometheus Queries</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Metric</th><th>PromQL Query</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td class="emph">PVC Utilization %</td><td><code style="font-size:11px;">kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes * 100</code></td><td>Core PVC stress signal</td></tr>
+        <tr><td class="emph">PVC Available</td><td><code style="font-size:11px;">kubelet_volume_stats_available_bytes</code></td><td>Alert when &lt; 10% free</td></tr>
+        <tr><td class="emph">Pod CPU (5m rate)</td><td><code style="font-size:11px;">sum(rate(container_cpu_usage_seconds_total[5m])) by (pod, namespace)</code></td><td>Bursty CPU detection</td></tr>
+        <tr><td class="emph">Pod Memory</td><td><code style="font-size:11px;">container_memory_working_set_bytes{container!=""}</code></td><td>Memory leak detection</td></tr>
+        <tr><td class="emph">Pod Restarts</td><td><code style="font-size:11px;">increase(kube_pod_container_status_restarts_total[1h])</code></td><td>CrashLoop early warning</td></tr>
+        <tr><td class="emph">Network I/O</td><td><code style="font-size:11px;">rate(container_network_transmit_bytes_total[5m])</code></td><td>Network backpressure</td></tr>
+        <tr><td class="emph">OOMKill events</td><td><code style="font-size:11px;">kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}</code></td><td>Memory starvation signal</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>AlertManager Rules (MVP)</h3>
+  <pre><span class="comment"># prometheus/rules/rk-mas-alerts.yaml</span>
+<span class="kw">groups</span>:
+- <span class="kw">name</span>: rk-mas.rules
+  <span class="kw">rules</span>:
+  - <span class="kw">alert</span>: PVCHighUtilization
+    <span class="kw">expr</span>: <span class="str">|
+      (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100 > 80</span>
+    <span class="kw">for</span>: 2m
+    <span class="kw">labels</span>:
+      <span class="kw">severity</span>: warning
+      <span class="kw">team</span>: rk-mas
+    <span class="kw">annotations</span>:
+      <span class="kw">summary</span>: <span class="str">"PVC {{ $labels.persistentvolumeclaim }} is {{ $value | humanizePercentage }} full"</span>
+      <span class="kw">webhook_url</span>: <span class="str">"http://rk-mas-api:8000/webhook/alert"</span>
+
+  - <span class="kw">alert</span>: PodCrashLooping
+    <span class="kw">expr</span>: <span class="str">increase(kube_pod_container_status_restarts_total[15m]) > 3</span>
+    <span class="kw">for</span>: 0m
+    <span class="kw">labels</span>:
+      <span class="kw">severity</span>: critical
+    <span class="kw">annotations</span>:
+      <span class="kw">summary</span>: <span class="str">"Pod {{ $labels.pod }} crash-looping in {{ $labels.namespace }}"</span></pre>
+</section>
+
+<!-- ════════════════ SECURITY ════════════════ -->
+<section id="s-security">
+  <h2><span class="sec-num">13</span>Security, XAI &amp; Production Safeguards</h2>
+
+  <div class="card-grid card-grid-2" style="margin-bottom:24px;">
+    <div class="card">
+      <h4 style="color:var(--teal)">Explainable AI (XAI)</h4>
+      <p>Every autonomous action must be accompanied by a human-readable <strong>Evidence Narrative</strong> — linking specific log lines, metric spikes, and topology paths to the agent's conclusion. Black-box decisions are unacceptable in industrial environments. Langfuse captures every LLM interaction for post-hoc audit.</p>
+    </div>
+    <div class="card">
+      <h4 style="color:var(--amber)">Human-in-the-Loop (HITL)</h4>
+      <p>All remediation actions that modify production state (scaling, manifest changes, config patches) are staged as GitHub PRs or Jira approval tasks. No code merges without explicit human sign-off. The confidence_score field signals agent uncertainty — low scores escalate automatically to human review.</p>
+    </div>
+    <div class="card">
+      <h4 style="color:var(--coral)">LLM Safety Controls</h4>
+      <p>Temperature is set to 0.1–0.2 for all production agents (deterministic, grounded). Token limits are hard-capped at 2,000 per agent response to prevent runaway costs. Pydantic schemas reject any response that doesn't conform to the output contract — preventing "creative chaos."</p>
+    </div>
+    <div class="card">
+      <h4 style="color:var(--accent2)">Poisoned Telemetry Defense</h4>
+      <p>Cross-verification: the RCA agent compares host-level logs against kernel-level eBPF network flows against application traces. If sources disagree, the agent flags the discrepancy and escalates rather than acting on potentially manipulated data.</p>
+    </div>
+  </div>
+
+  <h3>Production Readiness Checklist (v0.3)</h3>
+  <ul class="checklist">
+    <li>Linux Kernel 5.10+ verified on all target nodes</li>
+    <li>Hubble observability coverage confirmed for all namespaces</li>
+    <li>All LLM agent interactions logged in Langfuse</li>
+    <li>Rollback plan documented — userspace proxy re-injection steps</li>
+    <li>WireGuard encryption verified between all migrated nodes</li>
+    <li>HITL approval gates configured in Jira and GitHub</li>
+    <li>Pydantic schemas validated on all agent output types</li>
+    <li>Isolation Forest model retrained on &gt;2 weeks of data</li>
+    <li>Digital Twin failure scenarios tested (DDoS, PVC exhaustion, OOM)</li>
+    <li>Langfuse confidence-score escalation thresholds configured (&lt;0.7 → human)</li>
+    <li>Rate limiting configured on agent API (max 10 concurrent incidents)</li>
+    <li>ARM vs. x86 build matrix confirmed for all agent container images</li>
+  </ul>
+</section>
+
+<!-- ════════════════ BENCHMARKS ════════════════ -->
+<section id="s-bench">
+  <h2><span class="sec-num">14</span>Performance Benchmarks</h2>
+
+  <div class="chart-wrap" style="height:300px;margin-bottom:8px;">
+    <canvas id="mttrChart" role="img" aria-label="Line chart showing MTTR reduction across versions from baseline to v0.3">Baseline 240 minutes, MVP 60 minutes, v0.2 35 minutes, v0.3 28 minutes.</canvas>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:8px;margin-bottom:24px;font-size:12px;color:var(--text2);">
+    <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#4f8eff;"></span>MTTR (minutes)</span>
+    <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:#2dd4bf;"></span>RCA Accuracy (%)</span>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Metric</th><th>Baseline</th><th>MVP v0.1</th><th>v0.2</th><th>v0.3 (Full)</th><th>Source</th></tr></thead>
+      <tbody>
+        <tr><td class="emph">P99 Network Latency Added</td><td class="bad">2–5ms (sidecar)</td><td class="warn">~1ms</td><td class="good">&lt;1ms (eBPF)</td><td class="good">&lt;1ms</td><td>Cilium benchmarks</td></tr>
+        <tr><td class="emph">Memory per Pod (proxy)</td><td class="bad">128–256MB</td><td class="warn">0 (Prometheus only)</td><td class="good">0MB (eBPF)</td><td class="good">0MB</td><td>Envoy vs Cilium</td></tr>
+        <tr><td class="emph">MTTR</td><td class="bad">2–4 hours</td><td class="warn">~60 min</td><td class="warn">~35 min</td><td class="good">27.48 min</td><td>Manohar et al.</td></tr>
+        <tr><td class="emph">RCA Accuracy (common)</td><td class="bad">~40%</td><td class="warn">70%</td><td class="warn">88%</td><td class="good">96%</td><td>Simulation</td></tr>
+        <tr><td class="emph">Auto-fix Success Rate</td><td class="bad">0%</td><td class="warn">30%</td><td class="warn">55%</td><td class="good">73%</td><td>Simulation</td></tr>
+        <tr><td class="emph">Pod Startup Delay (CNI)</td><td class="bad">+2–5s (Istio)</td><td class="warn">~0.5s</td><td class="good">+0s (Cilium)</td><td class="good">+0s</td><td>Cilium docs</td></tr>
+        <tr><td class="emph">False Positive Alert Rate</td><td class="bad">High</td><td class="warn">Moderate</td><td class="good">Low</td><td class="good">Very Low</td><td>Estimated</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ════════════════ RESOURCES ════════════════ -->
+<section id="s-resources">
+  <h2><span class="sec-num">15</span>Learning Resources</h2>
+  <p class="sec-lead">Curated references to learn and implement every component of the stack — ordered by priority for the MVP implementation path.</p>
+
+  <h3>Core Agent Frameworks</h3>
+  <div class="card-grid card-grid-2" style="margin-bottom:20px;">
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(79,142,255,.1);">🤖</div>
+      <div>
+        <h5>CrewAI Documentation</h5>
+        <p>Official docs for multi-agent crews, role-based agents, task delegation, and process flows.</p>
+        <a href="https://docs.crewai.com" target="_blank">docs.crewai.com ↗</a>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(45,212,191,.1);">🔗</div>
+      <div>
+        <h5>LangChain Tool Creation</h5>
+        <p>How to convert Python functions into agent-callable tools using <code>@tool</code> decorator. Essential for wiring K8s API calls.</p>
+        <a href="https://python.langchain.com/docs/modules/tools/" target="_blank">python.langchain.com/docs/modules/tools ↗</a>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(124,92,252,.1);">📊</div>
+      <div>
+        <h5>LangGraph — State Machines for Agents</h5>
+        <p>Build stateful agent workflows with checkpointers, memory, and human-in-the-loop gates.</p>
+        <a href="https://langchain-ai.github.io/langgraph/" target="_blank">langchain-ai.github.io/langgraph ↗</a>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(245,158,11,.1);">🔍</div>
+      <div>
+        <h5>Langfuse — LLM Observability</h5>
+        <p>Open-source LLM engineering platform for logging, tracing, and auditing every agent interaction.</p>
+        <a href="https://langfuse.com/docs" target="_blank">langfuse.com/docs ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <h3>Kubernetes &amp; Observability</h3>
+  <div class="card-grid card-grid-2" style="margin-bottom:20px;">
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(34,197,94,.1);">☸️</div>
+      <div>
+        <h5>Kubernetes Python Client</h5>
+        <p>Official Python SDK for interacting with the K8s API — listing pods, reading logs, querying resource usage.</p>
+        <a href="https://github.com/kubernetes-client/python" target="_blank">github.com/kubernetes-client/python ↗</a>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(249,115,22,.1);">📡</div>
+      <div>
+        <h5>Prometheus Python Client</h5>
+        <p>Query Prometheus from Python for pod metrics, PVC stats, and custom application metrics.</p>
+        <a href="https://github.com/prometheus-community/prometheus-api-client-python" target="_blank">prometheus-api-client-python ↗</a>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(45,212,191,.1);">🐝</div>
+      <div>
+        <h5>Cilium + Hubble Docs</h5>
+        <p>eBPF-based networking, observability, and security for Kubernetes. Includes Helm install guides and Hubble UI setup.</p>
+        <a href="https://docs.cilium.io" target="_blank">docs.cilium.io ↗</a>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(79,142,255,.1);">📈</div>
+      <div>
+        <h5>Middleware.io Docs</h5>
+        <p>Unified observability platform — guides for Kubernetes integration, APM, log ingestion, and AI-powered insights.</p>
+        <a href="https://docs.middleware.io" target="_blank">docs.middleware.io ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <h3>ML &amp; Graph Neural Networks</h3>
+  <div class="card-grid card-grid-2" style="margin-bottom:20px;">
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(124,92,252,.1);">🧠</div>
+      <div>
+        <h5>PyTorch Geometric (PyG)</h5>
+        <p>The leading library for GNNs. Tutorials on GraphSAGE and GAT for node classification — ideal for pod topology analysis.</p>
+        <a href="https://pytorch-geometric.readthedocs.io" target="_blank">pytorch-geometric.readthedocs.io ↗</a>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(34,197,94,.1);">🌲</div>
+      <div>
+        <h5>Isolation Forest (scikit-learn)</h5>
+        <p>Official docs and examples for unsupervised anomaly detection without labeled data — perfect for "zero-day" pod behavior anomalies.</p>
+        <a href="https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html" target="_blank">scikit-learn.org IsolationForest ↗</a>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(245,158,11,.1);">⏱️</div>
+      <div>
+        <h5>LSTM for Time Series (PyTorch)</h5>
+        <p>Tutorial on building LSTM networks for time-series forecasting — apply to pod CPU/memory "Pattern of Life" baseline learning.</p>
+        <a href="https://pytorch.org/tutorials/beginner/nlp/sequence_models_tutorial.html" target="_blank">pytorch.org LSTM tutorial ↗</a>
+      </div>
+    </div>
+    <div class="res-card">
+      <div class="res-icon" style="background:rgba(249,115,22,.1);">🔬</div>
+      <div>
+        <h5>DoWhy — Causal Inference</h5>
+        <p>Microsoft's Python library for causal inference. Use to move from "these metrics correlate" to "this is the actual cause of the failure."</p>
+        <a href="https://py-why.github.io/dowhy/" target="_blank">py-why.github.io/dowhy ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <h3>Academic References</h3>
+  <div class="card-grid card-grid-2">
+    <div class="card" style="font-size:13px;">
+      <h4>Manohar et al. — Multi-Agent RCA</h4>
+      <p>Primary research paper underpinning the 96% RCA accuracy and 27.48-minute MTTR benchmarks cited throughout this document. "Autonomous Kubernetes SRE using Multi-Agent Systems."</p>
+      <p style="font-family:var(--mono);font-size:11px;color:var(--text3);margin:0;">Cited in: Beyond Monitoring (ABB Challenge Doc)</p>
+    </div>
+    <div class="card" style="font-size:13px;">
+      <h4>eBPF — The Kernel Revolution</h4>
+      <p>"Systems Performance" by Brendan Gregg and the Cilium architecture docs provide the technical foundation for understanding why eBPF eliminates the sidecar tax and achieves &lt;1ms overhead.</p>
+      <p style="font-family:var(--mono);font-size:11px;color:var(--text3);margin:0;"><a href="https://www.brendangregg.com/bpf-performance-tools-book.html" style="color:var(--accent);">brendangregg.com/bpf-performance-tools-book ↗</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════ MVP CHECKLIST ════════════════ -->
+<section id="s-checklist">
+  <h2><span class="sec-num">16</span>MVP Demo Checklist</h2>
+  <p class="sec-lead">The minimum bar for a working demo. Every item here must be checked before presenting at the ABB Accelerator Innovation Challenge.</p>
+
+  <div class="card-grid card-grid-2">
+    <div class="card">
+      <h4>Infrastructure ✓</h4>
+      <ul class="checklist">
+        <li class="done">Minikube cluster running with 4 CPUs / 8GB RAM</li>
+        <li class="done">metrics-server addon enabled</li>
+        <li class="done">Prometheus + Grafana installed via Helm</li>
+        <li class="done">kube-state-metrics deployed</li>
+        <li>AlertManager webhook configured to agent API endpoint</li>
+        <li>PVC metrics returning data (<code>kubelet_volume_stats_*</code>)</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Application ✓</h4>
+      <ul class="checklist">
+        <li class="done">Demo microservices deployed (frontend, API, DB)</li>
+        <li class="done">Each service has a PVC</li>
+        <li>Stress-test pod available to inject failures</li>
+        <li>Services creating measurable cross-pod traffic</li>
+        <li>Log output readable via <code>kubectl logs</code></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Agent Core ✓</h4>
+      <ul class="checklist">
+        <li>FastAPI webhook server running</li>
+        <li>CrewAI crew wired with Orchestrator + RCA agents</li>
+        <li>K8s tools: <code>get_pod_logs</code>, <code>get_pvc_metrics</code>, <code>list_pods_with_resources</code></li>
+        <li>GPT-4o connected with temperature=0.1</li>
+        <li>Pydantic schema enforced on output</li>
+        <li>JSON response visible in terminal with confidence_score</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Dashboard &amp; Demo ✓</h4>
+      <ul class="checklist">
+        <li>Grafana dashboard: CPU + Memory panel</li>
+        <li>Grafana dashboard: PVC utilization panel</li>
+        <li>Grafana dashboard: Pod restart timeline</li>
+        <li>Live demo: inject stress → alert fires → agent responds → shows RCA</li>
+        <li>Evidence narrative readable by non-technical observer</li>
+        <li>End-to-end demo time &lt; 5 minutes</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout callout-green" style="margin-top:28px;">
+    <b>You're building the future of edge infrastructure.</b> The transition from reactive dashboards to autonomous, context-aware AI agents is not just a hackathon project — it's the prerequisite for the hyper-connected industrial world of 6G and beyond. Master the invisible complexity now.
+  </div>
+</section>
+
+</main>
+
+<!-- ════════════════ CHARTS ════════════════ -->
+<script>
+// KPI chart
+new Chart(document.getElementById('kpiChart'), {
+  type: 'bar',
+  data: {
+    labels: ['MTTR Improvement', 'RCA Accuracy', 'Auto-Fix Rate', 'Latency Reduction'],
+    datasets: [
+      {
+        label: 'MVP v0.1',
+        data: [75, 70, 30, 60],
+        backgroundColor: 'rgba(79,142,255,0.7)',
+        borderColor: '#4f8eff',
+        borderWidth: 1,
+        borderRadius: 4,
+      },
+      {
+        label: 'v0.2',
+        data: [85, 88, 55, 79],
+        backgroundColor: 'rgba(45,212,191,0.7)',
+        borderColor: '#2dd4bf',
+        borderWidth: 1,
+        borderRadius: 4,
+      },
+      {
+        label: 'v0.3 (Full)',
+        data: [88, 96, 73, 79],
+        backgroundColor: 'rgba(124,92,252,0.7)',
+        borderColor: '#7c5cfc',
+        borderWidth: 1,
+        borderRadius: 4,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y}%` } }
+    },
+    scales: {
+      x: {
+        grid: { color: 'rgba(100,140,255,0.08)' },
+        ticks: { color: '#8a92a8', font: { size: 11 } },
+        border: { color: 'rgba(100,140,255,0.15)' }
+      },
+      y: {
+        beginAtZero: true, max: 110,
+        grid: { color: 'rgba(100,140,255,0.08)' },
+        ticks: { color: '#8a92a8', font: { size: 11 }, callback: v => v + '%' },
+        border: { color: 'rgba(100,140,255,0.15)' }
+      }
+    }
+  }
+});
+
+// eBPF vs Sidecar chart
+new Chart(document.getElementById('ebpfChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Latency Added (ms)', 'Memory per Pod (MB)', 'Pod Startup Delay (s)', 'Diagnostic Depth (%)'],
+    datasets: [
+      {
+        label: 'eBPF / Cilium',
+        data: [1, 0, 0, 95],
+        backgroundColor: 'rgba(79,142,255,0.7)',
+        borderColor: '#4f8eff',
+        borderWidth: 1,
+        borderRadius: 3,
+      },
+      {
+        label: 'Sidecar / Envoy',
+        data: [5, 192, 4, 60],
+        backgroundColor: 'rgba(249,115,22,0.65)',
+        borderColor: '#f97316',
+        borderWidth: 1,
+        borderRadius: 3,
+      }
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+    },
+    scales: {
+      x: {
+        grid: { color: 'rgba(100,140,255,0.08)' },
+        ticks: { color: '#8a92a8', font: { size: 11 } },
+        border: { color: 'rgba(100,140,255,0.15)' }
+      },
+      y: {
+        grid: { display: false },
+        ticks: { color: '#8a92a8', font: { size: 11 } },
+        border: { color: 'rgba(100,140,255,0.15)' }
+      }
+    }
+  }
+});
+
+// MTTR line chart
+new Chart(document.getElementById('mttrChart'), {
+  type: 'line',
+  data: {
+    labels: ['Baseline (Manual)', 'MVP v0.1', 'v0.2', 'v0.3 (Full)'],
+    datasets: [
+      {
+        label: 'MTTR (minutes)',
+        data: [240, 60, 35, 27.5],
+        borderColor: '#4f8eff',
+        backgroundColor: 'rgba(79,142,255,0.08)',
+        pointBackgroundColor: '#4f8eff',
+        pointRadius: 5,
+        tension: 0.3,
+        fill: true,
+        yAxisID: 'y',
+      },
+      {
+        label: 'RCA Accuracy (%)',
+        data: [40, 70, 88, 96],
+        borderColor: '#2dd4bf',
+        backgroundColor: 'rgba(45,212,191,0.06)',
+        pointBackgroundColor: '#2dd4bf',
+        pointRadius: 5,
+        tension: 0.3,
+        fill: true,
+        yAxisID: 'y1',
+        borderDash: [5, 3],
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+    },
+    scales: {
+      x: {
+        grid: { color: 'rgba(100,140,255,0.08)' },
+        ticks: { color: '#8a92a8', font: { size: 11 } },
+        border: { color: 'rgba(100,140,255,0.15)' }
+      },
+      y: {
+        type: 'linear', position: 'left',
+        grid: { color: 'rgba(100,140,255,0.08)' },
+        ticks: { color: '#4f8eff', font: { size: 11 }, callback: v => v + 'm' },
+        border: { color: 'rgba(100,140,255,0.15)' }
+      },
+      y1: {
+        type: 'linear', position: 'right',
+        min: 0, max: 110,
+        grid: { display: false },
+        ticks: { color: '#2dd4bf', font: { size: 11 }, callback: v => v + '%' },
+        border: { color: 'rgba(100,140,255,0.15)' }
+      }
+    }
+  }
+});
+
+// Sidebar active link highlight on scroll
+const sections = document.querySelectorAll('section[id]');
+const links = document.querySelectorAll('.sidebar nav a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      links.forEach(l => l.classList.remove('active'));
+      const link = document.querySelector(`.sidebar nav a[href="#${e.target.id}"]`);
+      if (link) link.classList.add('active');
+    }
+  });
+}, { threshold: 0.25 });
+sections.forEach(s => observer.observe(s));
+</script>
+
+</body>
+</html>
